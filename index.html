@@ -49,9 +49,9 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;bord
 <dialog id="kp-m"></dialog><div id="kp-t" role="status"></div>
 <script>
 // KONFIGURASI APLIKASI
-const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
-const SUPABASE_URL = "https://iyatixkpqeuzodckkgts.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_5Ano5t13-jVie6HPYpdEsQ_DCevNW3G";
+const IS_PREVIEW = true; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
+const SUPABASE_URL = "URL_SUPABASE_ANDA";
+const SUPABASE_ANON_KEY = "ANON_KEY_ANDA";
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -64,10 +64,13 @@ pelanggan:[{id:1,kode_member:"M001",nama:"Budi",telepon:"0812",diskon_persen:5,p
 metode_bayar:[{id:1,nama:"Tunai",tipe:"tunai",aktif:true},{id:2,nama:"QRIS",tipe:"non_tunai",aktif:true}],
 pengaturan:[{id:1,nama_toko:"Toko Demo",alamat:"Jl. Contoh 1",ppn_aktif:true,ppn_persen:11,ppn_mode:"ditambahkan",poin_per_rupiah:10000,nilai_tukar_poin:100}],
 transaksi:[],detail_transaksi:[],transaksi_tahan:[],shift:[],supplier:[{id:1,kode:"S01",nama:"CV Sumber Rejeki",telepon:"0813",alamat:"Kediri",aktif:true}],pembelian:[],detail_pembelian:[],pembayaran_hutang:[],retur_penjualan:[],detail_retur:[],retur_pembelian:[],detail_retur_pembelian:[],pembayaran:[],stok_opname:[],detail_opname:[],kas_mutasi:[]}:{};
+const COL={produk:"id,barcode,nama,kategori,harga_jual,stok,stok_minimum,aktif,created_at",transaksi:"id,no_transaksi,kasir_id,nama_kasir,shift_id,pelanggan_id,nama_pelanggan,subtotal,diskon_item,diskon_member,dpp,ppn_nominal,total,metode,tipe_bayar,referensi,dibayar,kembalian,poin_didapat,status,created_at,tunai_masuk,poin_ditukar,potongan_poin",detail_transaksi:"id,transaksi_id,produk_id,barcode,nama_produk,harga,qty,diskon_nominal,subtotal,created_at,qty_retur"};
+const COLH={produk:["harga_beli"],transaksi:["total_hpp"],detail_transaksi:["harga_beli"]};
+const isK=()=>U&&U.role=="kasir",sel=t=>isK()&&COL[t]||"*",hide=(t,rows)=>isK()&&COLH[t]?rows.map(r=>{r={...r};COLH[t].forEach(k=>delete r[k]);return r}):rows;
 const DB={
-async l(t,m={},r){if(IS_PREVIEW)return mem[t].filter(x=>Object.keys(m).every(k=>x[k]==m[k])&&(!r||(x.created_at>=r[0]&&x.created_at<=r[1]))).reverse();
-let q=sb.from(t).select("*").order("id",{ascending:false}).match(m);if(r)q=q.gte("created_at",r[0]).lte("created_at",r[1]);const{data,error}=await q;if(error)throw error;return data},
-async a(t,r){if(IS_PREVIEW){r.id=Date.now()+Math.floor(Math.random()*1e3);r.created_at=iso();mem[t].push(r);return r}const{data,error}=await sb.from(t).insert(r).select().single();if(error)throw error;return data},
+async l(t,m={},r){if(IS_PREVIEW)return hide(t,mem[t].filter(x=>Object.keys(m).every(k=>x[k]==m[k])&&(!r||(x.created_at>=r[0]&&x.created_at<=r[1]))).reverse());
+let q=sb.from(t).select(sel(t)).order("id",{ascending:false}).match(m);if(r)q=q.gte("created_at",r[0]).lte("created_at",r[1]);const{data,error}=await q;if(error)throw error;return data},
+async a(t,r){if(IS_PREVIEW){r.id=Date.now()+Math.floor(Math.random()*1e3);r.created_at=iso();mem[t].push(r);return r}const{data,error}=await sb.from(t).insert(r).select(sel(t)).single();if(error)throw error;return data},
 async u(t,id,p){if(IS_PREVIEW){Object.assign(mem[t].find(x=>x.id==id),p);return}const{error}=await sb.from(t).update(p).eq("id",id);if(error)throw error},
 async d(t,id){if(IS_PREVIEW){mem[t]=mem[t].filter(x=>x.id!=id);return}const{error}=await sb.from(t).delete().eq("id",id);if(error)throw error}};
 const toast=m=>{const e=Q("#kp-t");e.textContent=m;e.style.opacity=1;clearTimeout(toast.i);toast.i=setTimeout(()=>e.style.opacity=0,2800)};
@@ -120,9 +123,9 @@ const checkout=run(async()=>{if(!cart.length)return toast("Keranjang kosong");co
 const by=y.paid;let k=by-c.total;const net=y.rows.filter(x=>x.j>0).map(x=>{let j=x.j;if(x.m.tipe=="tunai"){const t=Math.min(k,j);j-=t;k-=t}return{...x,j}}),
 tm=net.filter(x=>x.m.tipe=="tunai").reduce((a,x)=>a+x.j,0),refs=net.map(x=>x.r).filter(Boolean).join(", "),names=[...new Set(net.map(x=>x.m.nama))].join(" + "),tp=y.non==0?"tunai":y.cash<=0?"non_tunai":"campuran";
 const poin=cust?Math.floor(c.total/(CFG.poin_per_rupiah||10000)):0,
-t=await DB.a("transaksi",{no_transaksi:"TRX"+Date.now().toString().slice(-10),nama_kasir:U.nama,kasir_id:U.id||null,shift_id:shift.id,pelanggan_id:cust?cust.id:null,nama_pelanggan:cust?cust.nama:null,subtotal:c.sub,diskon_item:c.di,diskon_member:c.dm,poin_ditukar:c.tp,potongan_poin:c.pot,dpp:c.dpp,ppn_nominal:c.ppn,total:c.total,total_hpp:cart.reduce((s,x)=>s+x.p.harga_beli*x.q,0),metode:names,tipe_bayar:tp,referensi:refs,dibayar:by,kembalian:by-c.total,tunai_masuk:tm,poin_didapat:poin,status:"selesai"});
+t=await DB.a("transaksi",{no_transaksi:"TRX"+Date.now().toString().slice(-10),nama_kasir:U.nama,kasir_id:U.id||null,shift_id:shift.id,pelanggan_id:cust?cust.id:null,nama_pelanggan:cust?cust.nama:null,subtotal:c.sub,diskon_item:c.di,diskon_member:c.dm,poin_ditukar:c.tp,potongan_poin:c.pot,dpp:c.dpp,ppn_nominal:c.ppn,total:c.total,total_hpp:IS_PREVIEW?cart.reduce((s,x)=>s+mem.produk.find(y=>y.id==x.p.id).harga_beli*x.q,0):0,metode:names,tipe_bayar:tp,referensi:refs,dibayar:by,kembalian:by-c.total,tunai_masuk:tm,poin_didapat:poin,status:"selesai"});
 for(const x of net)await DB.a("pembayaran",{transaksi_id:t.id,metode:x.m.nama,tipe:x.m.tipe,jumlah:x.j,referensi:x.r});
-for(const x of cart){await DB.a("detail_transaksi",{transaksi_id:t.id,produk_id:x.p.id,barcode:x.p.barcode,nama_produk:x.p.nama,harga:x.p.harga_jual,harga_beli:x.p.harga_beli,qty:x.q,diskon_nominal:x.dn,subtotal:x.g-x.dn});if(IS_PREVIEW)x.p.stok-=x.q}
+for(const x of cart){await DB.a("detail_transaksi",{transaksi_id:t.id,produk_id:x.p.id,barcode:x.p.barcode,nama_produk:x.p.nama,harga:x.p.harga_jual,harga_beli:IS_PREVIEW?mem.produk.find(y=>y.id==x.p.id).harga_beli:0,qty:x.q,diskon_nominal:x.dn,subtotal:x.g-x.dn});if(IS_PREVIEW)mem.produk.find(y=>y.id==x.p.id).stok-=x.q}
 if(cust)await DB.u("pelanggan",cust.id,{poin:cust.poin-c.tp+poin,total_belanja:(+cust.total_belanja||0)+c.total});
 struk(t,cart.map(x=>({nama_produk:x.p.nama,qty:x.q,subtotal:x.g-x.dn})));cart=[];cust=null;toast("Transaksi "+t.no_transaksi+" berhasil");PG.pos()});
 const struk=(t,it)=>{const w=window.open("","_blank","width=320,height=600");if(!w)return toast("Izinkan popup untuk mencetak struk");
@@ -155,7 +158,7 @@ supplier:{n:"Supplier",f:[["kode","Kode"],["nama","Nama"],["telepon","Telepon"],
 metode_bayar:{n:"Metode bayar",f:[["nama","Nama"],["tipe","Tipe","select",["tunai","non_tunai"]]]}};
 const fh=(f,v={})=>f.map(([k,l,t,o])=>`<label>${l}${t=="select"?`<select name="${k}">${o.map(x=>`<option ${String(v[k])==x?"selected":""}>${x}</option>`).join("")}</select>`:`<input name="${k}" type="${t=="pass"?"password":t||"text"}" value="${t=="pass"?"":esc(v[k])}">`}</label>`).join("");
 const rf=(f,root)=>{const o={};f.forEach(([k,,t,op])=>{let v=Q(`${root} [name=${k}]`).value;if(t=="number")v=+v||0;if(t=="select"&&op[0]=="true")v=v=="true";o[k]=v});return o};
-const crud=async k=>{CK=k;CD=await DB.l(k);const c=CR[k],ro=k=="produk"&&U.role!="admin",cols=c.f.filter(x=>x[2]!="pass");
+const crud=async k=>{CK=k;CD=await DB.l(k);const c=CR[k],ro=k=="produk"&&U.role!="admin",cols=c.f.filter(x=>x[2]!="pass"&&!(ro&&x[0]=="harga_beli"));
 show(`<div class="row"><h3>${c.n}</h3>${ro?"":`<button class="b" onclick="fm()">Tambah</button>`}</div><div class="tw g"><table><tr>${cols.map(x=>`<th>${x[1]}</th>`).join("")}${ro?"":"<th></th>"}</tr>${CD.map(r=>`<tr>${cols.map(x=>`<td>${esc(r[x[0]])}</td>`).join("")}${ro?"":`<td><button class="b s" onclick="fm(${r.id})">Ubah</button> <button class="b r" onclick="del(${r.id})">Hapus</button></td>`}</tr>`).join("")||"<tr><td>Belum ada data. Klik Tambah untuk mulai.</td></tr>"}</table></div>`)};
 const fm=id=>{const c=CR[CK];modal(`<h3>${id?"Ubah":"Tambah"} ${c.n}</h3>${fh(c.f,id?CD.find(x=>x.id==id):{})}<div class="row"><button class="b" onclick="save(${id||0})">Simpan</button><button class="b s" onclick="closeM()">Batal</button></div>`)};
 const save=run(async id=>{const o=rf(CR[CK].f,"#kp-m");
@@ -208,7 +211,7 @@ for(const x of L)if(x.q>x.i.qty-(x.i.qty_retur||0))throw new Error("Jumlah retur
 const pu=x=>x.i.subtotal/x.i.qty*f,tot=L.reduce((a,x)=>a+x.q*pu(x),0),
 h=await DB.a("retur_penjualan",{no_retur:"RTR"+Date.now().toString().slice(-9),transaksi_id:t.id,shift_id:shift.id,nama_kasir:U.nama,total_refund:tot,metode_refund:Q("#rm").value,alasan:Q("#ra").value});
 for(const x of L){await DB.a("detail_retur",{retur_id:h.id,detail_id:x.i.id,produk_id:x.i.produk_id,nama_produk:x.i.nama_produk,qty:x.q,harga:pu(x),subtotal:x.q*pu(x),kembali_stok:x.s});
-if(IS_PREVIEW){x.i.qty_retur=(x.i.qty_retur||0)+x.q;const p=mem.produk.find(y=>y.id==x.i.produk_id);if(p&&x.s)p.stok+=x.q}}
+if(IS_PREVIEW){const mi=mem.detail_transaksi.find(y=>y.id==x.i.id);mi.qty_retur=(mi.qty_retur||0)+x.q;const p=mem.produk.find(y=>y.id==x.i.produk_id);if(p&&x.s)p.stok+=x.q}}
 closeM();await loadM();toast("Retur disimpan. Refund "+rp(tot));PG.retur()});
 /* Pembelian, supplier, hutang */
 let PC=[],SP=[];
